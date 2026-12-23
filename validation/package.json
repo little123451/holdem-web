@@ -1,0 +1,21 @@
+{
+  "name": "holdem-web-validation",
+  "private": true,
+  "type": "module",
+  "description": "Pre-implementation spikes for candidate poker libraries. Not product code.",
+  "scripts": {
+    "test:rules": "node --test --test-isolation=none --test-reporter=spec tests/engine-rules.test.mjs",
+    "test:fuzz": "node --test --test-isolation=none --test-reporter=spec tests/engine-fuzz.test.mjs",
+    "check:evaluator": "node scripts/evaluator-check.mjs",
+    "check:browser-entry": "node scripts/browser-entry-smoke.mjs",
+    "build:probe": "vite build browser-probe --outDir ../dist/probe --emptyOutDir --logLevel warn"
+  },
+  "dependencies": {
+    "@pokertools/engine": "2.1.2",
+    "@pokertools/evaluator": "2.1.2",
+    "pokersolver": "2.1.4"
+  },
+  "devDependencies": {
+    "vite": "8.4.5"
+  }
+}

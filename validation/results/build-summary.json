@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-23",
+  "vite": "8.4.5",
+  "build": "pass",
+  "bundle": {
+    "minBytes": 1007365,
+    "minKB": 983.8,
+    "gzipBytes": 190093,
+    "gzipKB": 185.6
+  },
+  "esbuildMinifiedBreakdownKB": {
+    "zod": 550.6,
+    "@pokertools/evaluator": 383.0,
+    "@pokertools/types": 72.5,
+    "@pokertools/engine": 56.7,
+    "app/lib": 2.0,
+    "total": 1065.5
+  },
+  "browserEntrySmokeInNode": "pass",
+  "realBrowserRun": "not run: sandbox denied Chrome launch (Access denied / spawn EPERM)"
+}

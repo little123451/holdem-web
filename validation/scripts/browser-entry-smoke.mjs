@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { createBrowserEngine } from "@pokertools/engine/browser";
+import { ActionType, Street } from "@pokertools/types";
+import { estimateEquity } from "../lib/equity.mjs";
+
+const engine = createBrowserEngine({ smallBlind: 10, bigBlind: 20, maxPlayers: 3 });
+engine.sit(0, "human", "human", 1000);
+engine.sit(1, "bot-1", "bot-1", 1000);
+engine.sit(2, "bot-2", "bot-2", 1000);
+engine.deal();
+assert.equal(engine.state.actionTo, 0);
+engine.act({ type: ActionType.CALL, playerId: "human" });
+engine.act({ type: ActionType.CALL, playerId: "bot-1" });
+engine.act({ type: ActionType.CHECK, playerId: "bot-2" });
+assert.equal(engine.state.street, Street.FLOP);
+assert.equal(engine.state.board.length, 3);
+const view = engine.view("human");
+assert.equal(view.players[1].hand, null);
+const r = estimateEquity([0, 1], [2, 3, 4], 1, { iterations: 100, rng: Math.random });
+assert.ok(r.equity >= 0 && r.equity <= 1);
+console.log("browser-entry-ok", { actionTo: engine.state.actionTo, street: engine.state.street });

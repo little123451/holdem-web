@@ -1,0 +1,126 @@
+{
+  "fiveCard": {
+    "hands": 2598960,
+    "countsByRank": [
+      40,
+      624,
+      3744,
+      5108,
+      10200,
+      54912,
+      123552,
+      1098240,
+      1302540
+    ],
+    "expected": [
+      40,
+      624,
+      3744,
+      5108,
+      10200,
+      54912,
+      123552,
+      1098240,
+      1302540
+    ],
+    "allMatch": true,
+    "ms": 302.5
+  },
+  "crossCheck": {
+    "handsChecked": 3000,
+    "ties": 127,
+    "disagreements": 0,
+    "ms": 413.6
+  },
+  "sevenCardThroughput": {
+    "evaluations": 1000000,
+    "ms": 161.5,
+    "evalsPerSecond": 6193024
+  },
+  "equityAccuracy": [
+    {
+      "name": "AA vs 1 random",
+      "equity": 0.8488,
+      "expectedApprox": 0.852,
+      "diff": 0.0032,
+      "iterations": 15000
+    },
+    {
+      "name": "AA vs 3 random",
+      "equity": 0.6358,
+      "expectedApprox": 0.639,
+      "diff": 0.0032,
+      "iterations": 15000
+    },
+    {
+      "name": "AA vs 5 random",
+      "equity": 0.4892,
+      "expectedApprox": 0.492,
+      "diff": 0.0028,
+      "iterations": 15000
+    }
+  ],
+  "nutsRiverEquity": 1,
+  "equityLatency1000": [
+    {
+      "opponents": 1,
+      "boardCards": 0,
+      "msPerCall": 2.57
+    },
+    {
+      "opponents": 1,
+      "boardCards": 3,
+      "msPerCall": 0.48
+    },
+    {
+      "opponents": 1,
+      "boardCards": 4,
+      "msPerCall": 0.37
+    },
+    {
+      "opponents": 1,
+      "boardCards": 5,
+      "msPerCall": 1.63
+    },
+    {
+      "opponents": 3,
+      "boardCards": 0,
+      "msPerCall": 0.81
+    },
+    {
+      "opponents": 3,
+      "boardCards": 3,
+      "msPerCall": 0.65
+    },
+    {
+      "opponents": 3,
+      "boardCards": 4,
+      "msPerCall": 1.78
+    },
+    {
+      "opponents": 3,
+      "boardCards": 5,
+      "msPerCall": 0.58
+    },
+    {
+      "opponents": 5,
+      "boardCards": 0,
+      "msPerCall": 0.87
+    },
+    {
+      "opponents": 5,
+      "boardCards": 3,
+      "msPerCall": 1.48
+    },
+    {
+      "opponents": 5,
+      "boardCards": 4,
+      "msPerCall": 0.72
+    },
+    {
+      "opponents": 5,
+      "boardCards": 5,
+      "msPerCall": 0.7
+    }
+  ]
+}

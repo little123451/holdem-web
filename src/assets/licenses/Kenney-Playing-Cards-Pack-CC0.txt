@@ -1,0 +1,14 @@
+Kenney Playing Cards Pack
+=========================
+
+Source page: https://kenney.nl/assets/playing-cards-pack
+Files obtained from the public mirror:
+https://github.com/shorepine/kenney/tree/main/2d/Playing%20Cards%20Pack/Cards%20(medium)
+Retrieved: 2026-12-23
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The pack contains the 32x32 pixel card faces and card back included in
+src/assets/cards/. CC0 permits use, modification and redistribution, including
+commercially, without attribution. Kenney is credited here as a courtesy.
