@@ -31,6 +31,7 @@ npm run preview   # 本地预览 dist/
 - 自动保存当前对局：刷新/退出重进后恢复上次的进行中手牌、摊牌结果页或出局页；「收桌」清除当前存档
 - 「记录与统计」：IndexedDB 本地保存最近 1000 手；总手数、累计净筹码、每百手 BB、入池率 VPIP、翻前加注率 PFR、翻牌后主动率、摊牌率 WTSD、摊牌胜率 W$SD；点任意一手打开完整复盘
 - 手机竖屏优先的像素风界面、触摸友好的操作区，以及可选金额的下注/加注滑杆与快捷尺度
+- 行动音效：过牌、跟注、下注、加注、全下、弃牌六种事件，所有玩家都播；Kenney CC0 素材预取解码；音效开关在顶部齿轮「设置」内，默认关闭且不记忆。BGM 位置已预留（暂无曲目）；顶部只保留提示 / 收桌 / 图标齿轮，记录入口在设置内
 - 提示沿用 Web Worker 里的蒙特卡洛估算；复盘真实胜率用 Worker 精确枚举（最多 1,712,304 个 runout）；结果都按快照缓存
 
 ## 代码结构
@@ -40,15 +41,17 @@ src/
   core/               纯 TypeScript 规则/状态逻辑（不依赖 React）
     engineGateway.ts  @pokertools/engine 适配、合法动作与显示换算
     gameSession.ts     多手牌生命周期、机器人调度、换人、重开
+    actionEvents.ts    行动成功事件与全下分类（供音效层订阅）
     handRecorder.ts    决策快照与赛后复盘数据
     equity.ts / equity.worker.ts / equityClient.ts   随机估算 + 复盘精确枚举 + Worker 客户端
     handHistory.ts     复盘记录（HandRecord）与 IndexedDB 历史库
     analytics.ts       VPIP/PFR/摊牌率等纯统计函数
     bot.ts / botStyles.ts    五种风格机器人与参数
-  ui/                  React 界面（开局、牌桌、行动区、提示、复盘、记录与统计）
-  assets/              Fusion Pixel 字体与许可证（Kenney CC0 素材保留作对照）
+  audio/               actionSfx.ts（Kenney 音效）与 bgm.ts（空曲目配置占位）
+  ui/                  React 界面（开局、牌桌、行动区、提示、复盘、记录与统计、设置面板）
+  assets/              Fusion Pixel 字体、Kenney 卡牌与音效素材及 CC0/OFL 许可证
   styles.css           像素风主题与响应式布局
-docs/                  需求基线、前期验证报告、架构规划、下次更新计划
+docs/                  文档索引 docs/README.md；当前暂停需求 + archive 历史 + mockups 设计稿
 scripts/               轻量冒烟脚本
 validation/            选型阶段的一次性验证留档（非产品代码）
 ```
@@ -72,8 +75,7 @@ npm run smoke:history    # 历史写入 + 人类回合/结果页/机器人回合
 - 旧的「只保留最近一手复盘」仍指对局结果用的最后复盘；此外已有独立的多手历史库。
 - 提示默认关闭；提示开关不跨刷新保存（恢复牌局后需要再次点开）。提示关闭时牌桌不显示对手风格，开启时显示；复盘里的风格始终显示。对局提示仍是随机估算，只有复盘用真实底牌精确枚举。
 - 前期验证脚本仅作选型证据，不纳入日常流程；详见 [validation/README.md](validation/README.md)。
-- 规划文档见 [docs/01-需求基线-v1.md](docs/01-需求基线-v1.md)、[docs/02-前期验证报告.md](docs/02-前期验证报告.md)、[docs/03-架构规划.md](docs/03-架构规划.md)。
-- 已实施更新方案：[04 牌面可读性](docs/04-下次更新-牌面可读性.md) · [05 复盘真实胜率](docs/05-下次更新-复盘真实胜率.md) · [06 退出重进继续对局](docs/06-下次更新-退出重进继续对局.md) · [07 简易分析器](docs/07-下次更新-简易分析器.md)
-- 统合实施记录：[08-下次更新-统合实施规划.md](docs/08-下次更新-统合实施规划.md)
-- 牌面质感与风格显隐更新：[09-下次更新-对手风格显隐与牌面质感.md](docs/09-下次更新-对手风格显隐与牌面质感.md)
-- 牌面为本地对照页选定的 F 方案大字牌（`card-ui-options.html` 保留全部候选方案；当前为竖版质感版本）；暗牌为 CSS 深蓝菱纹牌背。Kenney Playing Cards Pack 素材仍保留在 `src/assets/cards/` 与 `src/assets/licenses/` 作对照（CC0）；中文字体为 Fusion Pixel Font（SIL OFL 1.1，见 `src/assets/fonts/OFL.txt`）。
+- 文档索引：[docs/README.md](docs/README.md)（当前有效文档、`docs/archive/` 已实施/历史方案、`docs/mockups/` 设计稿、`validation/` 选型留档）。
+- 已讨论、暂缓实现的需求：[10-下次更新-手机工作台主题.md](docs/10-下次更新-手机工作台主题.md)（只考虑手机端；C 方案移动工作台主题；手动切换、默认原版、主题偏好保持；C 子方向与牌色待选；未改游戏代码、未部署；本地静态对比稿 [workbench-mockups.html](docs/mockups/workbench-mockups.html)）
+- 已实现并部署、待手机实测的需求：[11-下次更新-动效与音效.md](docs/11-下次更新-动效与音效.md)（六个行动音效、所有玩家、Kenney CC0；BGM 留位；顶栏只留提示 / 收桌 / 图标齿轮，设置含音效、音乐占位、记录入口；动效未接入；小样 [action-feedback-lab.html](docs/mockups/action-feedback-lab.html) 保留作对照）
+- 牌面为本地对照页选定的 F 方案大字牌（[card-ui-options.html](docs/mockups/card-ui-options.html) 是历史对照稿；当前为竖版质感版本）；暗牌为 CSS 深蓝菱纹牌背。Kenney Playing Cards Pack 素材仍保留在 `src/assets/cards/` 与 `src/assets/licenses/` 作对照（CC0）；中文字体为 Fusion Pixel Font（SIL OFL 1.1，见 `src/assets/fonts/OFL.txt`）。

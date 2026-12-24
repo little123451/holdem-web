@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>卡牌 UI 方案对比 · 河牌夜话</title>
+    <title>卡牌 UI 方案对比（历史稿） · 河牌夜话</title>
     <style>
       @font-face {
         font-family: "Fusion Pixel Local";
-        src: url("src/assets/fonts/fusion-pixel-12px-zh_hans.woff2") format("woff2");
+        src: url("../../src/assets/fonts/fusion-pixel-12px-zh_hans.woff2") format("woff2");
         font-display: swap;
       }
 
@@ -662,10 +662,10 @@
   <body>
     <header class="masthead">
       <div class="wrap">
-        <p class="eyebrow">LOCAL LAB · 不改动线上游戏</p>
+        <p class="eyebrow">HISTORICAL LAB · 旧牌面方案对照 · 不代表当前游戏</p>
         <h1>卡牌 UI 方案对比</h1>
         <p class="lead">
-          游戏内已按 <b>F 大字牌</b> 实现；以下保留全部七种方向作对照。同一组样例牌、同一张绿绒桌。样例里特意放了
+          历史对照稿：当时选定的<b>方形 F 大字牌</b>，后来已升级为竖版纸面质感牌；以下保留七种旧方向作设计记录。同一组样例牌、同一张绿绒桌。样例里特意放了
           <b>3</b> 和 <b>8</b>，公共牌和你的底牌都同时出现这两个点数，方便看小尺寸下会不会混。看中哪个，记住编号告诉我就好。
         </p>
         <nav class="jump" aria-label="方案目录">
@@ -765,7 +765,7 @@
           con: "两个小角标增加视觉碎片；小尺寸下字号比 A 小，3 / 8 仍要细看。"
         },
         {
-          id: "F", variant: "text", name: "大字牌 · 红黑", family: "无图派", mark: "已采用 · 游戏内",
+          id: "F", variant: "text", name: "大字牌 · 红黑（旧版）", family: "无图派", mark: "当时选用 · 现为历史",
           boardW: 46, heroW: 56,
           desc: "不再叠原画：奶油色底、深墨边框，牌面中央只放超大的点数和花色，保留像素字体。",
           pro: "3 / 8 绝对一眼分清；极简、扫描最快，不遮挡，不依赖原图。",
@@ -788,7 +788,7 @@
         const rankChar = code[0];
         const suit = CARDS.suits[code[1]];
         const fileRank = rankChar === "T" ? "10" : /[2-9]/.test(rankChar) ? "0" + rankChar : rankChar;
-        return "src/assets/cards/card_" + suit.file + "_" + fileRank + ".png";
+        return "../../src/assets/cards/card_" + suit.file + "_" + fileRank + ".png";
       }
 
       function indexHtml(code, className) {
@@ -846,7 +846,7 @@
               '<div class="option-title">' +
                 '<h2>' + option.name + '</h2>' +
                 '<div class="option-meta">' +
-                  '<span class="chip' + (option.mark === "已采用 · 游戏内" ? " is-current" : "") + '">' + option.mark + '</span>' +
+                  '<span class="chip' + (option.mark === "当时选用 · 现为历史" ? " is-current" : "") + '">' + option.mark + '</span>' +
                   '<span>' + option.family + '</span>' +
                   '<span>建议尺寸：公共牌 ' + option.boardW + 'px · 底牌 ' + option.heroW + 'px</span>' +
                 '</div>' +

@@ -1,4 +1,4 @@
-import { ActionType, PlayerStatus, Street } from "@pokertools/types";
+import { ActionType, Street } from "@pokertools/types";
 import type { Action, GameState } from "@pokertools/types";
 import { PokerEngine, getBrowserRNG } from "@pokertools/engine/browser";
 import type { Snapshot } from "@pokertools/engine/browser";
@@ -20,6 +20,7 @@ import {
 import { handLabelFromCards, translateHandRank } from "./handLabels.ts";
 import { HandRecorder } from "./handRecorder.ts";
 import { getBrowserHistoryStore, makeHandRecord, type HistoryStore } from "./handHistory.ts";
+import { makeActionFeedbackEvent, type ActionFeedbackEvent } from "./actionEvents.ts";
 import type {
   HandRecord,
   HandReview,
@@ -93,6 +94,8 @@ export class GameSession {
   private lastReview: HandReview | null = null;
   private snapshot: SessionSnapshot = this.emptySnapshot();
   private listeners = new Set<() => void>();
+  private actionListeners = new Set<(event: ActionFeedbackEvent) => void>();
+  private actionEventSeq = 0;
   private epoch = 0;
   private botTimer: TimerHandle | null = null;
   private botSerial = 0;
@@ -120,6 +123,14 @@ export class GameSession {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  };
+
+  /** Subscribe to newly applied actions for feedback only (never replayed on restore). */
+  subscribeActions = (listener: (event: ActionFeedbackEvent) => void): (() => void) => {
+    this.actionListeners.add(listener);
+    return () => {
+      this.actionListeners.delete(listener);
     };
   };
 
@@ -324,6 +335,9 @@ export class GameSession {
     }
     const post = engine.state;
     this.recorder.recordAction(pre, post, actorSeat, isHuman, action);
+    this.actionEventSeq += 1;
+    const feedback = makeActionFeedbackEvent(pre, post, action, actorSeat, isHuman, this.actionEventSeq);
+    if (feedback) this.emitAction(feedback);
     if (post.winners !== null) {
       this.finishHand(post);
     } else {
@@ -331,6 +345,16 @@ export class GameSession {
       this.scheduleIfNeeded();
     }
     return { ok: true };
+  }
+
+  private emitAction(event: ActionFeedbackEvent): void {
+    for (const listener of [...this.actionListeners]) {
+      try {
+        listener(event);
+      } catch (err) {
+        console.warn("action feedback listener failed", err);
+      }
+    }
   }
 
   private finishHand(finalState: GameState): void {
