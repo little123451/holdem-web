@@ -92,3 +92,93 @@ export function estimateEquitySeeded(
 ): number {
   return estimateEquity(hole, board, opponents, iterations, mulberry32(hashString(seedKey)));
 }
+
+export interface ActualEquityInput {
+  hole: readonly string[];
+  board: readonly string[];
+  /** Actual two-card hands of opponents who had not folded at the decision point. */
+  opponents: ReadonlyArray<ReadonlyArray<string>>;
+  /** Other dealt hole cards (folded players). Removed from the deck, not contestants. */
+  deadCards?: readonly string[];
+}
+
+export interface ActualEquityResult {
+  equity: number;
+  totalRunouts: number;
+}
+
+/**
+ * Exact post-hand equity: enumerate every possible runout of the remaining board
+ * against known opponent hands. No sampling and no random number generator.
+ *
+ * Ties are split by share (1 / number of tied players). Folded players' hole cards
+ * are dead cards: they do not compete, but they are removed from the deck.
+ */
+export function calculateActualEquity(request: ActualEquityInput): ActualEquityResult {
+  const { hole, board, opponents } = request;
+  const dead = request.deadCards ?? [];
+  if (hole.length !== 2) throw new Error("hole must contain two cards");
+  if (![0, 3, 4, 5].includes(board.length)) throw new Error("invalid board length");
+  if (opponents.length < 1 || opponents.length > 5) throw new Error("invalid opponent count");
+  for (const hand of opponents) {
+    if (hand.length !== 2) throw new Error("each opponent must have two hole cards");
+  }
+
+  const allCards = [...hole, ...board, ...opponents.flat(), ...dead].map((c) => getCardCode(c));
+  if (new Set(allCards).size !== allCards.length) throw new Error("duplicate known cards");
+  const exclude = new Set(allCards);
+  const deck: number[] = [];
+  for (const card of ALL_CARD_CODES) if (!exclude.has(card)) deck.push(card);
+
+  const needed = 5 - board.length;
+  if (needed > deck.length) throw new Error("not enough cards for runout");
+
+  const boardBuf = new Array<number>(5);
+  for (let i = 0; i < board.length; i++) boardBuf[i] = getCardCode(board[i]);
+  const heroCards = new Array<number>(7);
+  heroCards[0] = getCardCode(hole[0]);
+  heroCards[1] = getCardCode(hole[1]);
+  const oppCards = opponents.map((hand) => {
+    const arr = new Array<number>(7);
+    arr[0] = getCardCode(hand[0]);
+    arr[1] = getCardCode(hand[1]);
+    return arr;
+  });
+  const chosen = new Array<number>(needed);
+  let totalRunouts = 0;
+  let shareSum = 0;
+
+  const visit = (start: number, depth: number): void => {
+    if (depth === needed) {
+      for (let i = 0; i < needed; i++) boardBuf[board.length + i] = chosen[i];
+      for (let i = 0; i < 5; i++) {
+        heroCards[2 + i] = boardBuf[i];
+        for (const oc of oppCards) oc[2 + i] = boardBuf[i];
+      }
+      const heroScore = evaluate(heroCards);
+      let tied = 0;
+      let beaten = false;
+      for (const oc of oppCards) {
+        const score = evaluate(oc);
+        if (score < heroScore) {
+          beaten = true;
+          break;
+        }
+        if (score === heroScore) tied++;
+      }
+      totalRunouts++;
+      if (!beaten) shareSum += 1 / (tied + 1);
+      return;
+    }
+    const remainingNeeded = needed - depth;
+    const limit = deck.length - remainingNeeded;
+    for (let i = start; i <= limit; i++) {
+      chosen[depth] = deck[i];
+      visit(i + 1, depth + 1);
+    }
+  };
+
+  visit(0, 0);
+  if (totalRunouts === 0) throw new Error("no runouts");
+  return { equity: shareSum / totalRunouts, totalRunouts };
+}

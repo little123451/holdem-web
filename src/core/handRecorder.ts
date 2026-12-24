@@ -1,4 +1,4 @@
-import { Street, PlayerStatus } from "@pokertools/types";
+import { Street, PlayerStatus, ActionType } from "@pokertools/types";
 import type { Action, GameState } from "@pokertools/types";
 import {
   activeOpponentCount,
@@ -9,12 +9,32 @@ import {
 import { handLabelFromCards } from "./handLabels.ts";
 import type {
   HandReview,
+  HandRecorderSnapshot,
   HeroDecision,
   ReviewAction,
+  ReviewActionKind,
   ReviewSeat,
   SeatMeta,
   StreetBlock,
 } from "./types.ts";
+
+function reviewKindOf(action: Action): { kind: ReviewActionKind; amount?: number } {
+  const amount = "amount" in action && typeof action.amount === "number" ? action.amount : undefined;
+  switch (action.type) {
+    case ActionType.FOLD:
+      return { kind: "fold" };
+    case ActionType.CHECK:
+      return { kind: "check" };
+    case ActionType.CALL:
+      return { kind: "call", amount };
+    case ActionType.BET:
+      return { kind: "bet", amount };
+    case ActionType.RAISE:
+      return { kind: "raise", amount };
+    default:
+      return { kind: "check" };
+  }
+}
 
 /**
  * Records one hand for the optional after-hand review. It is the only place that
@@ -61,10 +81,10 @@ export class HandRecorder {
     const sbAmount = sbSeat !== null ? (state.currentBets.get(sbSeat) ?? 0) : 0;
     const bbAmount = bbSeat !== null ? (state.currentBets.get(bbSeat) ?? 0) : 0;
     if (sbSeat !== null && sbAmount > 0) {
-      this.pushAction(Street.PREFLOP, sbSeat, "小盲 " + sbAmount, sbAmount);
+      this.pushAction(Street.PREFLOP, sbSeat, "小盲 " + sbAmount, sbAmount, "blind", sbAmount);
     }
     if (bbSeat !== null && bbAmount > 0) {
-      this.pushAction(Street.PREFLOP, bbSeat, "大盲 " + bbAmount, totalPot(state));
+      this.pushAction(Street.PREFLOP, bbSeat, "大盲 " + bbAmount, totalPot(state), "blind", bbAmount);
     }
   }
 
@@ -86,6 +106,7 @@ export class HandRecorder {
     const investedBefore = pre.players[actorSeat]?.totalInvestedThisHand ?? 0;
     const investedAfter = post.players[actorSeat]?.totalInvestedThisHand ?? investedBefore;
     const potAfter = Math.max(0, totalPot(pre) + (investedAfter - investedBefore));
+    const normalized = reviewKindOf(normalizedAction);
     const reviewAction: ReviewAction = {
       seq,
       street: pre.street,
@@ -94,6 +115,8 @@ export class HandRecorder {
       text,
       potAfter,
       decisionSeq: isHuman ? seq : undefined,
+      kind: normalized.kind,
+      amount: normalized.amount,
     };
     this.pushActionObject(pre.street, reviewAction);
 
@@ -104,6 +127,15 @@ export class HandRecorder {
       const bet = currentBet(pre);
       const toCall = Math.max(0, bet - (holePlayer?.betThisStreet ?? 0));
       const potOdds = toCall > 0 ? toCall / (potBefore + toCall) : null;
+      const activeOpponentSeats: number[] = [];
+      const activeOpponentHands: string[][] = [];
+      for (const p of pre.players) {
+        if (!p || p.seat === actorSeat) continue;
+        if (p.status === PlayerStatus.ACTIVE || p.status === PlayerStatus.ALL_IN) {
+          activeOpponentSeats.push(p.seat);
+          activeOpponentHands.push((p.hand ?? []).filter((c): c is string => typeof c === "string"));
+        }
+      }
       this.heroDecisions.push({
         seq,
         street: pre.street,
@@ -112,6 +144,8 @@ export class HandRecorder {
         potBefore,
         toCall,
         activeOpponents: activeOpponentCount(pre, actorSeat),
+        activeOpponentSeats,
+        activeOpponentHands,
         potOdds,
         actionText: text,
       });
@@ -196,7 +230,69 @@ export class HandRecorder {
     };
   }
 
-  private pushAction(street: Street, actorSeat: number, text: string, potAfter: number): void {
+  /** JSON-safe snapshot used by the reload-resume save file. */
+  toSnapshot(): HandRecorderSnapshot {
+    return {
+      meta: [...this.meta.values()].map((m) => ({ ...m })),
+      seatOrder: [...this.seatOrder],
+      startingStacks: [...this.startingStacks.entries()],
+      actionsByStreet: [...this.actionsByStreet.entries()].map(
+        ([street, actions]) => [street, actions.map((a) => ({ ...a }))] as [Street, ReviewAction[]],
+      ),
+      heroDecisions: this.heroDecisions.map((d) => ({
+        ...d,
+        board: [...d.board],
+        hole: [...d.hole],
+        activeOpponentSeats: [...d.activeOpponentSeats],
+        activeOpponentHands: d.activeOpponentHands.map((h) => [...h]),
+      })),
+      nextSeq: this.nextSeq,
+      handId: this.handId,
+      handNumber: this.handNumber,
+      buttonSeat: this.buttonSeat,
+      smallBlindSeat: this.smallBlindSeat,
+      bigBlindSeat: this.bigBlindSeat,
+      smallBlind: this.smallBlind,
+      bigBlind: this.bigBlind,
+      heroSeat: this.heroSeat,
+    };
+  }
+
+  static fromSnapshot(snap: HandRecorderSnapshot): HandRecorder {
+    const recorder = new HandRecorder();
+    recorder.meta = new Map(snap.meta.map((m) => [m.seat, { ...m }]));
+    recorder.seatOrder = [...snap.seatOrder];
+    recorder.startingStacks = new Map(snap.startingStacks);
+    recorder.actionsByStreet = new Map(
+      snap.actionsByStreet.map(([street, actions]) => [street, actions.map((a) => ({ ...a }))]),
+    );
+    recorder.heroDecisions = snap.heroDecisions.map((d) => ({
+      ...d,
+      board: [...d.board],
+      hole: [...d.hole],
+      activeOpponentSeats: [...(d.activeOpponentSeats ?? [])],
+      activeOpponentHands: (d.activeOpponentHands ?? []).map((h) => [...h]),
+    }));
+    recorder.nextSeq = snap.nextSeq;
+    recorder.handId = snap.handId;
+    recorder.handNumber = snap.handNumber;
+    recorder.buttonSeat = snap.buttonSeat;
+    recorder.smallBlindSeat = snap.smallBlindSeat;
+    recorder.bigBlindSeat = snap.bigBlindSeat;
+    recorder.smallBlind = snap.smallBlind;
+    recorder.bigBlind = snap.bigBlind;
+    recorder.heroSeat = snap.heroSeat;
+    return recorder;
+  }
+
+  private pushAction(
+    street: Street,
+    actorSeat: number,
+    text: string,
+    potAfter: number,
+    kind: ReviewActionKind,
+    amount?: number,
+  ): void {
     const meta = this.meta.get(actorSeat);
     const seq = this.nextSeq++;
     this.pushActionObject(street, {
@@ -206,6 +302,8 @@ export class HandRecorder {
       actorName: meta?.name ?? "玩家",
       text,
       potAfter,
+      kind,
+      amount,
     });
   }
 

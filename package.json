@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "smoke": "node scripts/smoke-core.ts",
-    "smoke:allin": "node scripts/smoke-allin.ts"
+    "smoke:allin": "node scripts/smoke-allin.ts",
+    "smoke:actual": "node scripts/smoke-actual-equity.ts",
+    "smoke:analytics": "node scripts/smoke-analytics.ts",
+    "smoke:history": "node scripts/smoke-history-resume.ts"
   },
   "dependencies": {
     "@pokertools/engine": "2.1.2",

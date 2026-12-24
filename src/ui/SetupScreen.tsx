@@ -4,9 +4,10 @@ import { PlayingCard } from "./PlayingCard.tsx";
 
 interface SetupScreenProps {
   onStart: (opponentCount: number) => void;
+  onOpenRecords?: () => void;
 }
 
-export function SetupScreen({ onStart }: SetupScreenProps) {
+export function SetupScreen({ onStart, onOpenRecords }: SetupScreenProps) {
   const [count, setCount] = useState(3);
   return (
     <div className="setup-screen">
@@ -69,6 +70,12 @@ export function SetupScreen({ onStart }: SetupScreenProps) {
         </button>
         <p className="setup-footnote">点「下一手」才会发下一手，每手结束都可以复盘。</p>
       </section>
+
+      {onOpenRecords && (
+        <button type="button" className="btn btn-ghost setup-records-btn" onClick={onOpenRecords}>
+          查看记录与统计
+        </button>
+      )}
 
       <footer className="setup-footer">
         1000 筹码 · 10/20 盲注 · 1–5 个风格各异的机器人

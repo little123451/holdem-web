@@ -99,6 +99,8 @@ export interface ReviewSeat {
   handLabel: string | null;
 }
 
+export type ReviewActionKind = "blind" | "fold" | "check" | "call" | "bet" | "raise";
+
 export interface ReviewAction {
   seq: number;
   street: Street;
@@ -107,6 +109,8 @@ export interface ReviewAction {
   text: string;
   potAfter: number;
   decisionSeq?: number;
+  kind: ReviewActionKind;
+  amount?: number;
 }
 
 export interface StreetBlock {
@@ -123,6 +127,10 @@ export interface HeroDecision {
   potBefore: number;
   toCall: number;
   activeOpponents: number;
+  /** Seats of opponents who had not folded when this decision was made. */
+  activeOpponentSeats: number[];
+  /** Their actual two-card hands, for exact post-hand review equity only. */
+  activeOpponentHands: string[][];
   potOdds: number | null;
   actionText: string;
 }
@@ -149,4 +157,52 @@ export interface HandReview {
   heroSeat: number;
   heroDecisions: HeroDecision[];
   winners: ReviewWinner[];
+}
+
+export interface HandRecorderSnapshot {
+  meta: SeatMeta[];
+  seatOrder: number[];
+  startingStacks: Array<[number, number]>;
+  actionsByStreet: Array<[Street, ReviewAction[]]>;
+  heroDecisions: HeroDecision[];
+  nextSeq: number;
+  handId: string;
+  handNumber: number;
+  buttonSeat: number | null;
+  smallBlindSeat: number | null;
+  bigBlindSeat: number | null;
+  smallBlind: number;
+  bigBlind: number;
+  heroSeat: number;
+}
+
+/** One completed hand, appended to local history after finalize. */
+export interface HandRecord {
+  schemaVersion: 1;
+  id: string;
+  sessionId: string;
+  timestamp: number;
+  heroSeat: number;
+  review: HandReview;
+  heroNet: number;
+  heroIsWinner: boolean;
+  reachedShowdown: boolean;
+  heroWentToShowdown: boolean;
+}
+
+/** Snapshot of the active game, stored in localStorage for reload resume. */
+export interface SavedSession {
+  version: 1;
+  savedAt: number;
+  opponentCount: number;
+  phase: Exclude<Phase, "setup">;
+  engineSnapshot: unknown;
+  meta: SeatMeta[];
+  smallBlindSeat: number | null;
+  botSerial: number;
+  nameSerial: number;
+  sessionId: string;
+  recorder: HandRecorderSnapshot;
+  lastReview: HandReview | null;
+  hintOn?: boolean;
 }

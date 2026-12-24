@@ -1,4 +1,4 @@
-import { estimateEquitySeeded } from "./equity.ts";
+import { calculateActualEquity, estimateEquitySeeded } from "./equity.ts";
 
 export interface EquityRequest {
   hole: string[];
@@ -9,7 +9,15 @@ export interface EquityRequest {
 
 export interface EquityResult {
   equity: number;
-  iterations: number;
+  iterations?: number;
+  totalRunouts?: number;
+}
+
+export interface ActualEquityRequest {
+  hole: string[];
+  board: string[];
+  opponents: string[][];
+  deadCards: string[];
 }
 
 export const DEFAULT_EQUITY_ITERATIONS = 4000;
@@ -19,6 +27,17 @@ export function equityKey(req: EquityRequest): string {
   const hole = [...req.hole].sort().join("-");
   const board = [...req.board].sort().join("-");
   return `${hole}|${board}|${req.opponents}|${iterations}`;
+}
+
+export function actualEquityKey(req: ActualEquityRequest): string {
+  const hole = [...req.hole].sort().join("-");
+  const board = [...req.board].sort().join("-");
+  const opponents = req.opponents
+    .map((hand) => [...hand].sort().join("-"))
+    .sort()
+    .join("|");
+  const deadCards = [...req.deadCards].sort().join("-");
+  return `actual|${hole}|${board}|${opponents}|${deadCards}`;
 }
 
 interface WorkerReply {
@@ -40,6 +59,10 @@ export class EquityClient {
 
   peek(req: EquityRequest): EquityResult | undefined {
     return this.cache.get(equityKey(req));
+  }
+
+  peekActual(req: ActualEquityRequest): EquityResult | undefined {
+    return this.cache.get(actualEquityKey(req));
   }
 
   request(req: EquityRequest): Promise<EquityResult> {
@@ -66,6 +89,42 @@ export class EquityClient {
         reject,
       });
       worker.postMessage({ id, hole: req.hole, board: req.board, opponents: req.opponents, iterations, seedKey: key });
+    });
+  }
+
+  /** Exact post-hand equity against known opponent hands (uses the same worker/cache). */
+  requestActual(req: ActualEquityRequest): Promise<EquityResult> {
+    const key = actualEquityKey(req);
+    const cached = this.cache.get(key);
+    if (cached) return Promise.resolve(cached);
+    const worker = this.getWorker();
+    if (!worker) {
+      const result = calculateActualEquity({
+        hole: req.hole,
+        board: req.board,
+        opponents: req.opponents,
+        deadCards: req.deadCards,
+      });
+      this.cache.set(key, result);
+      return Promise.resolve(result);
+    }
+    const id = this.nextId++;
+    return new Promise<EquityResult>((resolve, reject) => {
+      this.pending.set(id, {
+        resolve: (result) => {
+          this.cache.set(key, result);
+          resolve(result);
+        },
+        reject,
+      });
+      worker.postMessage({
+        mode: "actual",
+        id,
+        hole: req.hole,
+        board: req.board,
+        opponents: req.opponents,
+        deadCards: req.deadCards,
+      });
     });
   }
 

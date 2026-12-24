@@ -1,26 +1,38 @@
 import { useEffect } from "react";
+import type { ActualEquityRequest } from "../core/equityClient.ts";
 import { STREET_ZH } from "../core/engineGateway.ts";
 import type { HandReview, HeroDecision, ReviewAction } from "../core/types.ts";
 import { formatChips, formatPercent } from "./format.ts";
 import { PlayingCard } from "./PlayingCard.tsx";
-import { useEquity } from "./useEquity.ts";
+import { useActualEquity } from "./useEquity.ts";
 
 interface ReviewSheetProps {
   review: HandReview | null;
   onClose: () => void;
 }
 
-function DecisionNumbers({ decision }: { decision: HeroDecision }) {
-  const request =
-    decision.hole.length === 2
-      ? {
-          hole: decision.hole,
-          board: decision.board,
-          opponents: decision.activeOpponents,
-        }
-      : null;
-  const eq = useEquity(request);
-  const equityText = eq.result ? formatPercent(eq.result.equity) : eq.error ? "—" : "…";
+function DecisionNumbers({ decision, review }: { decision: HeroDecision; review: HandReview }) {
+  const opponents = decision.activeOpponentHands ?? [];
+  let request: ActualEquityRequest | null = null;
+  if (
+    decision.hole.length === 2 &&
+    opponents.length > 0 &&
+    opponents.every((hand) => hand.length === 2)
+  ) {
+    const contestants = new Set([...decision.hole, ...opponents.flat()]);
+    // Every other dealt hole card is a dead card for the exact runout deck.
+    const deadCards = review.seats
+      .flatMap((seat) => seat.hole)
+      .filter((card) => !contestants.has(card));
+    request = {
+      hole: decision.hole,
+      board: decision.board,
+      opponents,
+      deadCards,
+    };
+  }
+  const eq = useActualEquity(request);
+  const equityText = eq.result ? formatPercent(eq.result.equity) : request && eq.loading ? "…" : "—";
   return (
     <div className="decision-note">
       <span className="decision-tag">你的决策</span>
@@ -162,7 +174,7 @@ export function ReviewSheet({ review, onClose }: ReviewSheetProps) {
                             <span className="review-act-text">{action.text}</span>
                             <span className="review-pot-after">底池 {formatChips(action.potAfter)}</span>
                           </div>
-                          {decision && <DecisionNumbers decision={decision} />}
+                          {decision && <DecisionNumbers decision={decision} review={review} />}
                         </div>
                       );
                     })}

@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { GameSession } from "./core/gameSession.ts";
-import type { HumanIntent } from "./core/types.ts";
+import type { HandReview, HumanIntent } from "./core/types.ts";
 import { ActionDock } from "./ui/ActionDock.tsx";
 import { HintPanel } from "./ui/HintPanel.tsx";
+import { HistorySheet } from "./ui/HistorySheet.tsx";
 import { PokerTable } from "./ui/PokerTable.tsx";
 import { ReviewSheet } from "./ui/ReviewSheet.tsx";
 import { SetupScreen } from "./ui/SetupScreen.tsx";
@@ -12,6 +13,8 @@ export function App() {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const [hintOn, setHintOn] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useState(false);
+  const [historyReview, setHistoryReview] = useState<HandReview | null>(null);
 
   useEffect(() => {
     if (!snapshot.canReview && reviewOpen) setReviewOpen(false);
@@ -20,6 +23,8 @@ export function App() {
   const handleStart = (opponentCount: number) => {
     setHintOn(false);
     setReviewOpen(false);
+    setRecordsOpen(false);
+    setHistoryReview(null);
     session.startGame(opponentCount);
   };
 
@@ -35,6 +40,7 @@ export function App() {
 
   const handleRestart = () => {
     setReviewOpen(false);
+    setHistoryReview(null);
     session.restart();
   };
 
@@ -42,14 +48,32 @@ export function App() {
     if (snapshot.phase === "playing" && !window.confirm("收桌并回到开局页？当前这局会结束。")) return;
     setHintOn(false);
     setReviewOpen(false);
+    setRecordsOpen(false);
+    setHistoryReview(null);
     session.backToSetup();
   };
 
+  const openRecords = () => setRecordsOpen(true);
+  const closeRecords = () => {
+    setRecordsOpen(false);
+    setHistoryReview(null);
+  };
+  const closeReview = () => {
+    if (historyReview) setHistoryReview(null);
+    else setReviewOpen(false);
+  };
+  const activeReview = historyReview ?? (reviewOpen ? session.getLastReview() : null);
+
   if (snapshot.phase === "setup") {
-    return <SetupScreen onStart={handleStart} />;
+    return (
+      <>
+        <SetupScreen onStart={handleStart} onOpenRecords={openRecords} />
+        {recordsOpen && <HistorySheet onClose={closeRecords} onOpenReview={setHistoryReview} />}
+        <ReviewSheet review={activeReview} onClose={closeReview} />
+      </>
+    );
   }
 
-  const lastReview = reviewOpen ? session.getLastReview() : null;
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -63,6 +87,9 @@ export function App() {
           </div>
         </div>
         <div className="topbar-actions">
+          <button type="button" className="topbar-btn topbar-record" onClick={openRecords}>
+            记录
+          </button>
           <button
             type="button"
             role="switch"
@@ -92,7 +119,8 @@ export function App() {
         />
       </main>
 
-      <ReviewSheet review={lastReview} onClose={() => setReviewOpen(false)} />
+      {recordsOpen && <HistorySheet onClose={closeRecords} onOpenReview={setHistoryReview} />}
+      <ReviewSheet review={activeReview} onClose={closeReview} />
     </div>
   );
 }

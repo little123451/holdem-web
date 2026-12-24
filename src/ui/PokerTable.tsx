@@ -10,27 +10,32 @@ interface PokerTableProps {
 }
 
 function seatPosition(seat: number, total: number): { x: number; y: number } {
-  if (seat === 0) return { x: 50, y: 84 };
+  if (seat === 0) return { x: 50, y: 81 };
   // Explicit layouts keep seats on the rail instead of crossing the board on narrow
   // phones (the two-column action grid + hint panel already use much of the viewport).
   const layouts: Record<number, Array<{ x: number; y: number }>> = {
+    2: [{ x: 50, y: 11 }],
+    3: [
+      { x: 18, y: 25 },
+      { x: 82, y: 25 },
+    ],
     4: [
-      { x: 12, y: 48 },
-      { x: 50, y: 12 },
-      { x: 88, y: 48 },
+      { x: 18, y: 25 },
+      { x: 50, y: 10 },
+      { x: 82, y: 25 },
     ],
     5: [
-      { x: 19, y: 26 },
-      { x: 81, y: 26 },
-      { x: 12, y: 61 },
-      { x: 88, y: 61 },
+      { x: 18, y: 25 },
+      { x: 82, y: 25 },
+      { x: 12, y: 70 },
+      { x: 88, y: 70 },
     ],
     6: [
-      { x: 50, y: 12 },
-      { x: 18, y: 29 },
-      { x: 82, y: 29 },
-      { x: 12, y: 61 },
-      { x: 88, y: 61 },
+      { x: 50, y: 10 },
+      { x: 18, y: 25 },
+      { x: 82, y: 25 },
+      { x: 12, y: 70 },
+      { x: 88, y: 70 },
     ],
   };
   if (layouts[total]) return layouts[total][seat - 1] ?? layouts[total][0];

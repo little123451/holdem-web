@@ -1,6 +1,7 @@
 import { ActionType, PlayerStatus, Street } from "@pokertools/types";
 import type { Action, GameState } from "@pokertools/types";
-import type { PokerEngine } from "@pokertools/engine/browser";
+import { PokerEngine, getBrowserRNG } from "@pokertools/engine/browser";
+import type { Snapshot } from "@pokertools/engine/browser";
 import { decideBot, type BotObservation, type BotIntent } from "./bot.ts";
 import { BOT_NAMES, BOT_PROFILES, pickReplacementStyle, pickStylePool, type BotStyleId } from "./botStyles.ts";
 import {
@@ -18,7 +19,9 @@ import {
 } from "./engineGateway.ts";
 import { handLabelFromCards, translateHandRank } from "./handLabels.ts";
 import { HandRecorder } from "./handRecorder.ts";
+import { getBrowserHistoryStore, makeHandRecord, type HistoryStore } from "./handHistory.ts";
 import type {
+  HandRecord,
   HandReview,
   HumanIntent,
   LegalView,
@@ -26,18 +29,60 @@ import type {
   SeatMeta,
   SeatView,
   SessionSnapshot,
+  SavedSession,
   WinnerView,
 } from "./types.ts";
+
+export const SAVE_KEY = "holdem-web:save-v1";
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
 
 export interface GameSessionOptions {
   rng?: () => number;
   engineFactory?: EngineFactory;
   botDelayMs?: number;
+  storage?: StorageLike | null;
+  historyStore?: HistoryStore | null;
+  autoRestore?: boolean;
 }
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 type TimerHandle = ReturnType<typeof setTimeout>;
+
+function makeSessionId(): string {
+  try {
+    return globalThis.crypto.randomUUID();
+  } catch {
+    return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function defaultStorage(): StorageLike | null {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+  } catch {
+    // storage can be blocked (privacy mode); resume is simply unavailable.
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isSavedSession(value: unknown): value is SavedSession {
+  if (!isRecord(value)) return false;
+  if (value.version !== 1) return false;
+  if (typeof value.opponentCount !== "number" || value.opponentCount < 1 || value.opponentCount > 5) return false;
+  if (value.phase !== "playing" && value.phase !== "handComplete" && value.phase !== "gameOver") return false;
+  if (!isRecord(value.engineSnapshot) || !Array.isArray(value.meta) || !isRecord(value.recorder)) return false;
+  return typeof value.sessionId === "string" && value.sessionId.length > 0;
+}
 
 export class GameSession {
   private phase: Phase = "setup";
@@ -52,15 +97,21 @@ export class GameSession {
   private botTimer: TimerHandle | null = null;
   private botSerial = 0;
   private nameSerial = 0;
+  private sessionId = "";
   private smallBlindSeat: number | null = null;
   private readonly rng: () => number;
   private readonly engineFactory: EngineFactory;
   private readonly botDelayMs: number;
+  private readonly storage: StorageLike | null;
+  private readonly historyStore: HistoryStore | null;
 
   constructor(options: GameSessionOptions = {}) {
     this.rng = options.rng ?? Math.random;
     this.engineFactory = options.engineFactory ?? browserEngineFactory;
     this.botDelayMs = options.botDelayMs ?? 680;
+    this.storage = options.storage === undefined ? defaultStorage() : options.storage;
+    this.historyStore = options.historyStore === undefined ? getBrowserHistoryStore() : options.historyStore;
+    if (options.autoRestore !== false) this.restoreFromStorage();
   }
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
@@ -82,6 +133,7 @@ export class GameSession {
     this.epoch++;
     this.opponentCount = count;
     this.phase = "playing";
+    this.sessionId = makeSessionId();
     this.lastReview = null;
     this.meta = new Map();
     this.botSerial = 0;
@@ -143,6 +195,7 @@ export class GameSession {
     this.lastReview = null;
     this.phase = "setup";
     this.publish();
+    this.clearSave();
   }
 
   submitHumanAction(intent: HumanIntent): ActionResult {
@@ -286,7 +339,125 @@ export class GameSession {
     this.lastReview = this.recorder.finalize(finalState, this.meta);
     const human = finalState.players[0];
     this.phase = (human?.stack ?? 0) <= 0 ? "gameOver" : "handComplete";
+    if (this.historyStore) {
+      try {
+        const record: HandRecord = makeHandRecord(this.lastReview, this.sessionId, finalState);
+        void this.historyStore.add(record).catch((err) => console.warn("history write failed", err));
+      } catch (err) {
+        console.warn("history record failed", err);
+      }
+    }
     this.publish();
+  }
+
+  /** Save the active session so a reload can restore the exact table state. */
+  private persist(): void {
+    const storage = this.storage;
+    if (!storage || !this.engine || this.phase === "setup") return;
+    try {
+      const raw = this.engine.snapshot as unknown as Snapshot;
+      const stripped = { ...raw, previousStates: [] } as unknown as Snapshot;
+      const saved: SavedSession = {
+        version: 1,
+        savedAt: Date.now(),
+        opponentCount: this.opponentCount,
+        phase: this.phase,
+        engineSnapshot: stripped,
+        meta: [...this.meta.values()].map((m) => ({ ...m })),
+        smallBlindSeat: this.smallBlindSeat,
+        botSerial: this.botSerial,
+        nameSerial: this.nameSerial,
+        sessionId: this.sessionId,
+        recorder: this.recorder.toSnapshot(),
+        lastReview: this.lastReview,
+      };
+      storage.setItem(SAVE_KEY, JSON.stringify(saved));
+    } catch (err) {
+      console.warn("session save failed", err);
+    }
+  }
+
+  /** Remove the current-session save (does NOT touch the history IndexedDB). */
+  clearSave(): void {
+    try {
+      this.storage?.removeItem(SAVE_KEY);
+    } catch {
+      // storage can be blocked; nothing else to do
+    }
+  }
+
+  /**
+   * Restore a previously saved active session. Returns true when a table was restored.
+   * Called automatically from the constructor unless autoRestore is disabled.
+   */
+  restoreFromStorage(): boolean {
+    const storage = this.storage;
+    if (!storage || this.engine) return false;
+    let raw: string | null = null;
+    try {
+      raw = storage.getItem(SAVE_KEY);
+    } catch {
+      return false;
+    }
+    if (!raw) return false;
+    let data: SavedSession;
+    try {
+      data = JSON.parse(raw) as SavedSession;
+    } catch {
+      this.clearSave();
+      return false;
+    }
+    if (!isSavedSession(data)) {
+      this.clearSave();
+      return false;
+    }
+
+    try {
+      const restoredEngine = PokerEngine.restore(data.engineSnapshot as Snapshot);
+      const fresh = this.engineFactory({
+        smallBlind: restoredEngine.state.smallBlind,
+        bigBlind: restoredEngine.state.bigBlind,
+        maxPlayers: restoredEngine.state.maxPlayers,
+      });
+      // JSON cannot carry the randomProvider function; re-inject a live browser RNG.
+      const randomProvider = fresh.state.config.randomProvider ?? getBrowserRNG();
+      const state = {
+        ...restoredEngine.state,
+        config: { ...restoredEngine.state.config, randomProvider },
+      };
+      fresh.reconcile(state);
+      const winners = fresh.state.winners;
+      if (data.phase === "playing" ? winners !== null : winners === null) {
+        throw new Error("saved phase does not match engine state");
+      }
+      const meta = new Map<number, SeatMeta>(
+        data.meta.map((m) => [m.seat, { ...m }]),
+      );
+      const recorder = HandRecorder.fromSnapshot(data.recorder);
+      const phase: Phase = data.phase;
+
+      // Only assign to the live session after all validation/restoration succeeded.
+      this.engine = fresh;
+      this.phase = phase;
+      this.opponentCount = data.opponentCount;
+      this.meta = meta;
+      this.smallBlindSeat = data.smallBlindSeat;
+      this.botSerial = data.botSerial;
+      this.nameSerial = data.nameSerial;
+      this.sessionId = data.sessionId;
+      this.recorder = recorder;
+      this.lastReview = data.lastReview ?? null;
+      this.clearBotTimer();
+      this.epoch++;
+      this.snapshot = this.buildSnapshot();
+      for (const listener of [...this.listeners]) listener();
+      if (this.phase === "playing") this.scheduleIfNeeded();
+      return true;
+    } catch (err) {
+      console.warn("session restore failed", err);
+      this.clearSave();
+      return false;
+    }
   }
 
   private clearBotTimer(): void {
@@ -298,6 +469,7 @@ export class GameSession {
 
   private publish(): void {
     this.snapshot = this.buildSnapshot();
+    if (this.phase !== "setup") this.persist();
     for (const listener of [...this.listeners]) listener();
   }
 
