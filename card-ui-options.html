@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>卡牌 UI 方案对比 · 河牌夜话</title>
+    <style>
+      @font-face {
+        font-family: "Fusion Pixel Local";
+        src: url("src/assets/fonts/fusion-pixel-12px-zh_hans.woff2") format("woff2");
+        font-display: swap;
+      }
+
+      :root {
+        --bg: #060d18;
+        --panel: #111f33;
+        --panel-soft: #0b1729;
+        --ink: #f6ecd5;
+        --muted: #9aafc9;
+        --dim: #6d85a2;
+        --gold: #f0bc4e;
+        --gold-soft: #ffe7a6;
+        --green: #74e6c0;
+        --line: #334b6c;
+        --index-cream: #fff7e2;
+        --index-ink: #18243a;
+        --suit-red: #d63149;
+        --suit-blue: #286bc9;
+        --suit-green: #157d5a;
+        --preview-scale: 1;
+        --font: "Fusion Pixel Local", "Microsoft YaHei", "PingFang SC", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse at 50% 0%, #123353 0%, #08182b 35%, var(--bg) 70%);
+        font-family: var(--font);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .wrap {
+        width: min(100% - 36px, 980px);
+        margin-inline: auto;
+      }
+
+      .masthead {
+        padding: 30px 0 22px;
+      }
+
+      .eyebrow {
+        margin: 0 0 4px;
+        color: var(--gold);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--gold-soft);
+        font-size: clamp(28px, 5vw, 42px);
+        font-weight: 400;
+        line-height: 1.3;
+        letter-spacing: 0.05em;
+        text-shadow: 3px 3px 0 #181107;
+      }
+
+      .lead {
+        max-width: 760px;
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.8;
+      }
+
+      .lead b {
+        color: var(--gold-soft);
+        font-weight: 400;
+      }
+
+      .jump {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 14px;
+      }
+
+      .jump a {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 30px;
+        padding: 1px 8px;
+        color: var(--muted);
+        background: #0c1829;
+        font-size: 11px;
+        text-decoration: none;
+        box-shadow: inset 0 0 0 1px #2d425f;
+      }
+
+      .jump a:hover,
+      .jump a:focus-visible {
+        color: var(--gold-soft);
+        box-shadow: inset 0 0 0 1px var(--gold);
+      }
+
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(6, 13, 24, 0.94);
+        border-top: 1px solid #1b2c44;
+        border-bottom: 1px solid #2b405d;
+        backdrop-filter: blur(8px);
+      }
+
+      .toolbar-in {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 18px;
+        min-height: 48px;
+        padding-block: 6px;
+      }
+
+      .pick-status {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .pick-status.is-set {
+        color: var(--green);
+      }
+
+      .scale-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+
+      .scale-label input {
+        width: 110px;
+        accent-color: var(--gold);
+      }
+
+      .scale-label output {
+        min-width: 40px;
+        color: var(--gold-soft);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .toolbar button {
+        min-height: 30px;
+        padding: 1px 9px;
+        border: 0;
+        border-radius: 0;
+        color: var(--muted);
+        background: #12233a;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+        box-shadow: inset 0 0 0 1px #385070;
+      }
+
+      .toolbar button:hover,
+      .toolbar button:focus-visible {
+        color: var(--gold-soft);
+        box-shadow: inset 0 0 0 1px var(--gold);
+      }
+
+      main {
+        padding: 15px 0 42px;
+      }
+
+      .sample-note {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.8;
+      }
+
+      .sample-note b {
+        color: var(--ink);
+        font-weight: 400;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+        gap: 18px;
+        align-items: start;
+      }
+
+      .option {
+        position: relative;
+        padding: 14px 14px 12px;
+        background: linear-gradient(180deg, #13243a 0%, #0e1b2e 100%);
+        box-shadow:
+          0 0 0 1px #05080e,
+          inset 0 0 0 1px #3e5575,
+          0 4px 0 rgba(1, 4, 9, 0.55);
+        scroll-margin-top: 68px;
+        transition: box-shadow 160ms linear, transform 160ms linear;
+      }
+
+      .option.is-picked {
+        box-shadow:
+          0 0 0 2px var(--gold),
+          inset 0 0 0 1px #948249,
+          0 5px 0 #372a12;
+        transform: translateY(-1px);
+      }
+
+      .option-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .option-no {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        color: #251607;
+        background: var(--gold);
+        font-size: 20px;
+        line-height: 1;
+        box-shadow: 2px 2px 0 #5f4114;
+      }
+
+      .option-title {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .option-title h2 {
+        margin: 0;
+        color: var(--ink);
+        font-size: 19px;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+
+      .option-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px 8px;
+        margin-top: 3px;
+        color: var(--dim);
+        font-size: 10px;
+      }
+
+      .chip {
+        display: inline-block;
+        padding: 0 5px;
+        color: #b9e9dc;
+        background: #123d39;
+        box-shadow: inset 0 0 0 1px #2e7569;
+        line-height: 1.6;
+      }
+
+      .chip.is-current {
+        color: #2d1d05;
+        background: var(--gold);
+        box-shadow: inset 0 0 0 1px #fff0b4;
+      }
+
+      .option-desc {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.7;
+      }
+
+      .demo {
+        margin: 10px 0 10px;
+        padding: 10px 9px 12px;
+        background:
+          radial-gradient(ellipse at 50% 25%, #1f8d77 0%, #12715f 36%, #0b4b43 70%, #083a36 100%);
+        box-shadow:
+          0 0 0 2px #05080e,
+          inset 0 0 0 1px rgba(159, 240, 218, 0.22),
+          inset 0 0 26px rgba(0, 0, 0, 0.35);
+      }
+
+      .demo-inner {
+        max-width: 390px;
+        margin-inline: auto;
+      }
+
+      .demo-caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+        color: rgba(216, 249, 238, 0.72);
+        font-size: 10px;
+      }
+
+      .board-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: calc(var(--board-w, 44px) * var(--preview-scale, 1));
+      }
+
+      .hero-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 5px 10px;
+        margin-top: 11px;
+      }
+
+      .hero-caption {
+        color: rgba(216, 249, 238, 0.78);
+        font-size: 11px;
+      }
+
+      .hero-cards {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .hero-size {
+        color: rgba(216, 249, 238, 0.56);
+        font-size: 10px;
+      }
+
+      /* ---------- card shells ---------- */
+
+      .pc {
+        --w: calc(var(--board-w, 44px) * var(--preview-scale, 1));
+        position: relative;
+        display: block;
+        flex: none;
+        width: var(--w);
+        aspect-ratio: 1;
+        line-height: 0;
+        user-select: none;
+      }
+
+      .pc-hero {
+        --w: calc(var(--hero-w, 55px) * var(--preview-scale, 1));
+      }
+
+      .pc-art img {
+        display: block;
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+        filter: drop-shadow(0 1px 0 rgba(5, 8, 10, 0.6));
+        pointer-events: none;
+      }
+
+      .pc-text {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--index-ink);
+        background: #fbf4e3;
+        border: 2px solid #05080e;
+        border-radius: 5px;
+        box-shadow:
+          inset 0 0 0 1px rgba(79, 61, 31, 0.35),
+          0 2px 0 rgba(0, 0, 0, 0.35);
+        line-height: 1;
+      }
+
+      .pc-text .tc-rank {
+        font-size: calc(var(--w) * 0.55);
+        line-height: 0.88;
+        letter-spacing: -0.04em;
+      }
+
+      .pc-text .tc-rank.is-two {
+        font-size: calc(var(--w) * 0.46);
+      }
+
+      .pc-text .tc-suit {
+        margin-top: 2px;
+        font-size: calc(var(--w) * 0.33);
+        line-height: 0.9;
+      }
+
+      .pc-text.suit-h .tc-rank,
+      .pc-text.suit-h .tc-suit,
+      .pc-text.suit-d .tc-rank,
+      .pc-text.suit-d .tc-suit {
+        color: var(--suit-red);
+      }
+
+      .pc-text.is-four.suit-d .tc-rank,
+      .pc-text.is-four.suit-d .tc-suit {
+        color: var(--suit-blue);
+      }
+
+      .pc-text.is-four.suit-c .tc-rank,
+      .pc-text.is-four.suit-c .tc-suit {
+        color: var(--suit-green);
+      }
+
+      /* ---------- index overlays ---------- */
+
+      .idx {
+        position: absolute;
+        z-index: 2;
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0;
+        padding: 0 2px 1px;
+        font-size: calc(var(--w) * 0.36);
+        line-height: 1.05;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      .idx b {
+        font-weight: 400;
+      }
+
+      .idx i {
+        font-style: normal;
+        font-size: 0.82em;
+      }
+
+      .badge-cream {
+        top: 0;
+        left: 0;
+        color: var(--index-ink);
+        background: var(--index-cream);
+        box-shadow: 1px 1px 0 rgba(3, 6, 11, 0.55);
+      }
+
+      .badge-cream.suit-h,
+      .badge-cream.suit-d {
+        color: var(--suit-red);
+      }
+
+      .badge-ink {
+        top: 0;
+        left: 0;
+        color: #f8ecd3;
+        background: #091321;
+        box-shadow:
+          0 0 0 1px #d9aa4e,
+          1px 1px 0 #03060b;
+      }
+
+      .badge-ink.suit-h,
+      .badge-ink.suit-d {
+        color: #ffb8b8;
+      }
+
+      .idx-top {
+        top: 0;
+        left: 0;
+        right: 0;
+        justify-content: center;
+        align-items: center;
+        height: 37%;
+        padding: 0 1px;
+        color: var(--index-ink);
+        background: var(--index-cream);
+        box-shadow: 0 2px 0 rgba(3, 6, 11, 0.5);
+        font-size: calc(var(--w) * 0.43);
+      }
+
+      .idx-top.suit-h,
+      .idx-top.suit-d {
+        color: var(--suit-red);
+      }
+
+      .idx-double {
+        font-size: calc(var(--w) * 0.28);
+        padding: 0 2px 1px;
+      }
+
+      .idx-tl {
+        top: 0;
+        left: 0;
+      }
+
+      .idx-br {
+        right: 0;
+        bottom: 0;
+        transform: rotate(180deg);
+      }
+
+      /* ---------- notes and pick button ---------- */
+
+      .notes {
+        display: grid;
+        gap: 3px;
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.65;
+      }
+
+      .notes p {
+        margin: 0;
+      }
+
+      .notes .pro::before,
+      .notes .con::before {
+        display: inline-block;
+        width: 32px;
+        font-size: 10px;
+      }
+
+      .notes .pro {
+        color: #b8eadc;
+      }
+
+      .notes .pro::before {
+        content: "优点";
+        color: var(--green);
+      }
+
+      .notes .con {
+        color: var(--muted);
+      }
+
+      .notes .con::before {
+        content: "代价";
+        color: var(--gold-soft);
+      }
+
+      .option-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .size-note {
+        color: var(--dim);
+        font-size: 10px;
+      }
+
+      .pick-btn {
+        min-height: 34px;
+        padding: 2px 12px;
+        border: 0;
+        border-radius: 0;
+        color: var(--ink);
+        background: #1a304b;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+        box-shadow:
+          0 0 0 1px #05080e,
+          inset 0 0 0 1px #58749a;
+      }
+
+      .pick-btn:hover,
+      .pick-btn:focus-visible {
+        color: var(--gold-soft);
+        box-shadow:
+          0 0 0 1px #05080e,
+          inset 0 0 0 1px var(--gold);
+      }
+
+      .option.is-picked .pick-btn {
+        color: #2a1c05;
+        background: var(--gold);
+        box-shadow:
+          0 0 0 1px #05080e,
+          inset 0 0 0 1px #fff0b4;
+      }
+
+      .outro {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .outro-box {
+        padding: 11px 13px;
+        background: rgba(9, 20, 35, 0.8);
+        box-shadow: inset 0 0 0 1px #2e4564;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.8;
+      }
+
+      .outro-box h2 {
+        margin: 0 0 2px;
+        color: var(--gold-soft);
+        font-size: 15px;
+        font-weight: 400;
+      }
+
+      .outro-box b {
+        color: var(--ink);
+        font-weight: 400;
+      }
+
+      .page-foot {
+        margin-top: 16px;
+        color: var(--dim);
+        font-size: 10px;
+        text-align: center;
+      }
+
+      @media (max-width: 520px) {
+        .wrap {
+          width: min(100% - 22px, 980px);
+        }
+
+        .masthead {
+          padding-top: 20px;
+        }
+
+        .option {
+          padding: 12px 10px 10px;
+        }
+
+        .pool-bar {
+          gap: 6px;
+        }
+      }
+
+      .noscript {
+        margin: 20px 0;
+        padding: 14px;
+        background: #2c1c1c;
+        color: #ffd8d8;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap">
+        <p class="eyebrow">LOCAL LAB · 不改动线上游戏</p>
+        <h1>卡牌 UI 方案对比</h1>
+        <p class="lead">
+          游戏内已按 <b>F 大字牌</b> 实现；以下保留全部七种方向作对照。同一组样例牌、同一张绿绒桌。样例里特意放了
+          <b>3</b> 和 <b>8</b>，公共牌和你的底牌都同时出现这两个点数，方便看小尺寸下会不会混。看中哪个，记住编号告诉我就好。
+        </p>
+        <nav class="jump" aria-label="方案目录">
+          <a href="#opt-A">A 现状</a>
+          <a href="#opt-B">B 纯净大图</a>
+          <a href="#opt-C">C 墨色角标</a>
+          <a href="#opt-D">D 顶部索引条</a>
+          <a href="#opt-E">E 经典双角标</a>
+          <a href="#opt-F">F 大字牌</a>
+          <a href="#opt-G">G 大字牌·四色</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="wrap toolbar-in">
+        <span class="pick-status" id="pickStatus" aria-live="polite">还没标记方案 · 看中后点卡片下方按钮</span>
+        <label class="scale-label">
+          牌面大小
+          <input id="scale" type="range" min="0.9" max="1.12" step="0.02" value="1" />
+          <output id="scaleOut">100%</output>
+        </label>
+        <button id="pickClear" type="button">清除标记</button>
+      </div>
+    </div>
+
+    <main class="wrap">
+      <p class="sample-note">
+        公共牌 <b>3♦　8♣　10♠　K♥　2♦</b>　·　你的底牌 <b>3♠　8♥</b>　·　牌面保持 390px 手机场景的真实像素尺寸
+      </p>
+      <section class="grid" id="grid" aria-label="卡牌 UI 方案"></section>
+      <noscript><div class="noscript">此对比页需要 JavaScript 生成样例牌。</div></noscript>
+
+      <section class="outro" aria-label="怎么看这些方案">
+        <div class="outro-box">
+          <h2>想保留 Kenney 原画？</h2>
+          <p>
+            <b>C</b> 是我觉得最平衡的角标派：黑色底牌号在绿绒上最醒目，又比奶油色贴纸利落。
+            <b>D</b> 的信息量最大、最像“索引卡”；<b>E</b> 是经典扑克牌双索引。
+          </p>
+        </div>
+        <div class="outro-box">
+          <h2>只想把 3 和 8 分清？</h2>
+          <p>
+            <b>F / G</b> 是纯文字大字牌，清晰度最高但会放弃原画；<b>G</b> 用四色花色，多一条花色线索。
+            <b>B</b> 最干净，但 3/8 只靠原图小字，小屏风险最高。
+          </p>
+        </div>
+      </section>
+      <p class="page-foot">本地对照页 · 不影响游戏内的实际牌面 · 图片与字体都来自项目现有资源</p>
+    </main>
+
+    <script>
+      const CARDS = {
+        suits: {
+          s: { sym: "♠", file: "spades", name: "黑桃" },
+          h: { sym: "♥", file: "hearts", name: "红桃" },
+          d: { sym: "♦", file: "diamonds", name: "方块" },
+          c: { sym: "♣", file: "clubs", name: "梅花" }
+        }
+      };
+
+      const OPTIONS = [
+        {
+          id: "A", variant: "cream", name: "上一版 · 奶油角标", family: "原图派", mark: "已被 F 替代",
+          boardW: 44, heroW: 55,
+          desc: "线上现在的做法：Kenney 64×64 原图，左上角盖一块奶油色的大号点数/花色角标。",
+          pro: "保留原画；角标直接把 3 / 8 写大，最直白。",
+          con: "奶油贴纸压住原画左上角，看久了会有一点“补丁感”。"
+        },
+        {
+          id: "B", variant: "bare", name: "原图放大，不加角标", family: "原图派", mark: "最干净",
+          boardW: 48, heroW: 62,
+          desc: "只把 Kenney 64×64 原图再放大一档，角标全部去掉，让原画自己说话。",
+          pro: "最干净、最像素原教旨；没有额外元素盖住牌面。",
+          con: "3 / 8 只能靠原图里的小点数辨认，小屏风险最高；公共牌建议要更大。"
+        },
+        {
+          id: "C", variant: "ink", name: "墨色高对比角标", family: "原图派", mark: "原图里最平衡",
+          boardW: 44, heroW: 55,
+          desc: "仍然是原图 + 左上角标，只把角标换成深墨底、暖白字、细金边；红色花色改用浅红字。",
+          pro: "对比度更高，比奶油角标更利落；3 / 8 一眼能看清，原画还能大部分露出。",
+          con: "深色块在绿色绒面上会略抢眼；红桃/方块在深底上不如浅底醒目。"
+        },
+        {
+          id: "D", variant: "strip", name: "顶部大索引条", family: "原图派", mark: "信息量最大",
+          boardW: 46, heroW: 56,
+          desc: "在牌顶盖一条同宽的奶油色索引条，居中写大号点数 + 花色；下方保留原画主体。",
+          pro: "字号最大、位置规整；五张公共牌排起来像整齐的索引卡，扫描最快。",
+          con: "遮住原画上部约三分之一，原图味道少一些；牌面设计更“现代”。"
+        },
+        {
+          id: "E", variant: "double", name: "经典双角标", family: "原图派", mark: "经典扑克牌",
+          boardW: 46, heroW: 56,
+          desc: "原图不变，左上、右下各放一个小号奶油角标（右下倒转 180°），像实体扑克牌。",
+          pro: "经典牌感；从任何方向都能读到点数/花色；不挡中央原画。",
+          con: "两个小角标增加视觉碎片；小尺寸下字号比 A 小，3 / 8 仍要细看。"
+        },
+        {
+          id: "F", variant: "text", name: "大字牌 · 红黑", family: "无图派", mark: "已采用 · 游戏内",
+          boardW: 46, heroW: 56,
+          desc: "不再叠原画：奶油色底、深墨边框，牌面中央只放超大的点数和花色，保留像素字体。",
+          pro: "3 / 8 绝对一眼分清；极简、扫描最快，不遮挡，不依赖原图。",
+          con: "放弃 Kenney 像素插画，风格更现代/文字化；花纹党可能觉得素。"
+        },
+        {
+          id: "G", variant: "text4", name: "大字牌 · 四色", family: "无图派", mark: "四色花色",
+          boardW: 46, heroW: 56,
+          desc: "与 F 一样的纯文字大字牌，但花色用四色：黑桃深墨、红桃红、方块蓝、梅花绿。",
+          pro: "在超大点数的前提下再加一条花色颜色线索；认花色更快。",
+          con: "四色不是传统红黑，需要重新习惯；同样放弃原画。"
+        }
+      ];
+
+      function rankOf(code) {
+        return code[0] === "T" ? "10" : code[0];
+      }
+
+      function imageSrc(code) {
+        const rankChar = code[0];
+        const suit = CARDS.suits[code[1]];
+        const fileRank = rankChar === "T" ? "10" : /[2-9]/.test(rankChar) ? "0" + rankChar : rankChar;
+        return "src/assets/cards/card_" + suit.file + "_" + fileRank + ".png";
+      }
+
+      function indexHtml(code, className) {
+        const suit = CARDS.suits[code[1]];
+        const rank = rankOf(code);
+        return '<span class="idx ' + className + ' suit-' + code[1] + '"><b>' + rank + '</b><i>' + suit.sym + '</i></span>';
+      }
+
+      function badgeHtml(code, variant) {
+        const suit = CARDS.suits[code[1]];
+        const rank = rankOf(code);
+        const cls = variant === "ink" ? "badge-ink" : "badge-cream";
+        return '<span class="idx ' + cls + ' suit-' + code[1] + '"><b>' + rank + '</b><i>' + suit.sym + '</i></span>';
+      }
+
+      function cardHtml(code, kind, variant) {
+        const suit = CARDS.suits[code[1]];
+        const rank = rankOf(code);
+        const label = suit.name + " " + rank;
+        const typeClass = kind === "hero" ? "pc-hero" : "pc-board";
+        const suitClass = "suit-" + code[1];
+
+        if (variant === "text" || variant === "text4") {
+          return (
+            '<span class="pc pc-text ' + typeClass + " " + suitClass + (variant === "text4" ? " is-four" : "") + '" role="img" aria-label="' + label + '">' +
+              '<span class="tc-rank' + (rank === "10" ? " is-two" : "") + '">' + rank + '</span>' +
+              '<span class="tc-suit">' + suit.sym + '</span>' +
+            '</span>'
+          );
+        }
+
+        let overlay = "";
+        if (variant === "cream" || variant === "ink") overlay = badgeHtml(code, variant);
+        if (variant === "strip") overlay = indexHtml(code, "idx-top");
+        if (variant === "double") overlay = indexHtml(code, "idx-double idx-tl") + indexHtml(code, "idx-double idx-br");
+
+        return (
+          '<span class="pc pc-art ' + typeClass + " variant-" + variant + '" role="img" aria-label="' + label + '">' +
+            '<img src="' + imageSrc(code) + '" alt="" draggable="false" />' +
+            overlay +
+          '</span>'
+        );
+      }
+
+      const SAMPLE_BOARD = ["3d", "8c", "Ts", "Kh", "2d"];
+      const SAMPLE_HERO = ["3s", "8h"];
+
+      function optionHtml(option) {
+        const board = SAMPLE_BOARD.map((code) => cardHtml(code, "board", option.variant)).join("");
+        const hero = SAMPLE_HERO.map((code) => cardHtml(code, "hero", option.variant)).join("");
+        return (
+          '<article class="option" id="opt-' + option.id + '" data-option="' + option.id + '" style="--board-w:' + option.boardW + 'px;--hero-w:' + option.heroW + 'px">' +
+            '<header class="option-head">' +
+              '<span class="option-no" aria-hidden="true">' + option.id + '</span>' +
+              '<div class="option-title">' +
+                '<h2>' + option.name + '</h2>' +
+                '<div class="option-meta">' +
+                  '<span class="chip' + (option.mark === "已采用 · 游戏内" ? " is-current" : "") + '">' + option.mark + '</span>' +
+                  '<span>' + option.family + '</span>' +
+                  '<span>建议尺寸：公共牌 ' + option.boardW + 'px · 底牌 ' + option.heroW + 'px</span>' +
+                '</div>' +
+              '</div>' +
+            '</header>' +
+            '<p class="option-desc">' + option.desc + '</p>' +
+            '<div class="demo">' +
+              '<div class="demo-inner">' +
+                '<div class="demo-caption"><span>公共牌 · 390 场景</span><span>' + option.boardW + 'px</span></div>' +
+                '<div class="board-row" aria-label="公共牌样例">' + board + '</div>' +
+                '<div class="hero-line">' +
+                  '<span class="hero-caption">你的底牌</span>' +
+                  '<span class="hero-cards" aria-label="底牌样例">' + hero + '</span>' +
+                  '<span class="hero-size">' + option.heroW + 'px</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="notes">' +
+              '<p class="pro">' + option.pro + '</p>' +
+              '<p class="con">' + option.con + '</p>' +
+            '</div>' +
+            '<div class="option-foot">' +
+              '<span class="size-note">同组样例：3 与 8 在公共牌和底牌各出现一次</span>' +
+              '<button type="button" class="pick-btn" data-pick="' + option.id + '" aria-pressed="false">标记这个方案</button>' +
+            '</div>' +
+          '</article>'
+        );
+      }
+
+      const grid = document.getElementById("grid");
+      grid.innerHTML = OPTIONS.map(optionHtml).join("");
+
+      const STORAGE_KEY = "holdem-card-ui-option-pick";
+      let picked = null;
+      try {
+        picked = window.localStorage.getItem(STORAGE_KEY);
+      } catch (error) {
+        picked = null;
+      }
+
+      const pickStatus = document.getElementById("pickStatus");
+
+      function paintPick() {
+        const pickedOption = OPTIONS.find((option) => option.id === picked);
+        document.querySelectorAll(".option").forEach((article) => {
+          const on = article.dataset.option === picked;
+          article.classList.toggle("is-picked", on);
+          const button = article.querySelector(".pick-btn");
+          if (button) {
+            button.setAttribute("aria-pressed", String(on));
+            button.textContent = on ? "已标记 ✓" : "标记这个方案";
+          }
+        });
+        if (pickedOption) {
+          pickStatus.textContent = "已标记：" + pickedOption.id + " · " + pickedOption.name;
+          pickStatus.classList.add("is-set");
+        } else {
+          pickStatus.textContent = "还没标记方案 · 看中后点卡片下方按钮";
+          pickStatus.classList.remove("is-set");
+        }
+      }
+
+      function savePick() {
+        try {
+          if (picked) window.localStorage.setItem(STORAGE_KEY, picked);
+          else window.localStorage.removeItem(STORAGE_KEY);
+        } catch (error) {
+          // file:// 或隐私模式可能禁用 localStorage；只影响记住选择，不影响页面。
+        }
+      }
+
+      grid.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-pick]");
+        if (!button) return;
+        const id = button.getAttribute("data-pick");
+        picked = picked === id ? null : id;
+        savePick();
+        paintPick();
+      });
+
+      document.getElementById("pickClear").addEventListener("click", () => {
+        picked = null;
+        savePick();
+        paintPick();
+      });
+
+      const scaleInput = document.getElementById("scale");
+      const scaleOut = document.getElementById("scaleOut");
+      function paintScale() {
+        const value = Number(scaleInput.value);
+        document.documentElement.style.setProperty("--preview-scale", String(value));
+        scaleOut.textContent = Math.round(value * 100) + "%";
+      }
+      scaleInput.addEventListener("input", paintScale);
+      paintScale();
+      paintPick();
+    </script>
+  </body>
+</html>
