@@ -7,6 +7,8 @@ import { PlayingCard } from "./PlayingCard.tsx";
 
 interface PokerTableProps {
   snapshot: SessionSnapshot;
+  /** Opponent style chips are part of the hint layer; reviews always show them. */
+  showOpponentStyle: boolean;
 }
 
 function seatPosition(seat: number, total: number): { x: number; y: number } {
@@ -14,28 +16,28 @@ function seatPosition(seat: number, total: number): { x: number; y: number } {
   // Explicit layouts keep seats on the rail instead of crossing the board on narrow
   // phones (the two-column action grid + hint panel already use much of the viewport).
   const layouts: Record<number, Array<{ x: number; y: number }>> = {
-    2: [{ x: 50, y: 11 }],
+    2: [{ x: 50, y: 12 }],
     3: [
-      { x: 18, y: 25 },
-      { x: 82, y: 25 },
+      { x: 18, y: 24 },
+      { x: 82, y: 24 },
     ],
     4: [
-      { x: 18, y: 25 },
-      { x: 50, y: 10 },
-      { x: 82, y: 25 },
+      { x: 18, y: 24 },
+      { x: 50, y: 12 },
+      { x: 82, y: 24 },
     ],
     5: [
-      { x: 18, y: 25 },
-      { x: 82, y: 25 },
-      { x: 12, y: 70 },
-      { x: 88, y: 70 },
+      { x: 18, y: 24 },
+      { x: 82, y: 24 },
+      { x: 12, y: 72 },
+      { x: 88, y: 72 },
     ],
     6: [
-      { x: 50, y: 10 },
-      { x: 18, y: 25 },
-      { x: 82, y: 25 },
-      { x: 12, y: 70 },
-      { x: 88, y: 70 },
+      { x: 50, y: 12 },
+      { x: 18, y: 24 },
+      { x: 82, y: 24 },
+      { x: 12, y: 72 },
+      { x: 88, y: 72 },
     ],
   };
   if (layouts[total]) return layouts[total][seat - 1] ?? layouts[total][0];
@@ -43,11 +45,22 @@ function seatPosition(seat: number, total: number): { x: number; y: number } {
   return { x: 50 + 36 * Math.cos(angle), y: 48 + 36 * Math.sin(angle) };
 }
 
-function Seat({ seat, total, snapshot }: { seat: SeatView; total: number; snapshot: SessionSnapshot }) {
+function Seat({
+  seat,
+  total,
+  snapshot,
+  showOpponentStyle,
+}: {
+  seat: SeatView;
+  total: number;
+  snapshot: SessionSnapshot;
+  showOpponentStyle: boolean;
+}) {
   const pos = seatPosition(seat.seat, total);
   const isFolded = seat.status === PlayerStatus.FOLDED;
   const isAllIn = seat.status === PlayerStatus.ALL_IN;
   const isWinner = seat.isWinner && snapshot.phase !== "playing";
+  const showStyle = showOpponentStyle && seat.kind === "bot" && Boolean(seat.styleLabel);
   const cards: Array<string | null> = seat.hole && seat.hole.length > 0 ? [...seat.hole] : [null, null];
   const cls = [
     "seat",
@@ -61,10 +74,10 @@ function Seat({ seat, total, snapshot }: { seat: SeatView; total: number; snapsh
     .join(" ");
   const style = { left: `${pos.x}%`, top: `${pos.y}%` } as CSSProperties;
   return (
-    <div className={cls} style={style} aria-label={`${seat.name}${seat.styleLabel ? " " + seat.styleLabel : ""}`}>
-      <div className="seat-head">
+    <div className={cls} style={style} aria-label={`${seat.name}${showStyle ? " " + seat.styleLabel : ""}`}>
+      <div className={`seat-head${showStyle ? " has-style" : ""}`}>
         <span className="seat-name">{seat.name}</span>
-        {seat.styleLabel && <span className="seat-style">{seat.styleLabel}</span>}
+        {showStyle && <span className="seat-style">{seat.styleLabel}</span>}
       </div>
       <div className="seat-cards" aria-label={isFolded ? "已弃牌" : "手牌"}>
         <PlayingCard card={cards[0]} hidden={typeof cards[0] !== "string"} size="sm" />
@@ -94,7 +107,7 @@ function Seat({ seat, total, snapshot }: { seat: SeatView; total: number; snapsh
   );
 }
 
-export function PokerTable({ snapshot }: PokerTableProps) {
+export function PokerTable({ snapshot, showOpponentStyle }: PokerTableProps) {
   const total = snapshot.seats.length;
   const boardSlots = Array.from({ length: 5 }, (_, i) => snapshot.board[i] ?? null);
   return (
@@ -103,7 +116,7 @@ export function PokerTable({ snapshot }: PokerTableProps) {
         <div className="felt-dots" />
       </div>
       {snapshot.seats.map((seat) => (
-        <Seat key={seat.id} seat={seat} total={total} snapshot={snapshot} />
+        <Seat key={seat.id} seat={seat} total={total} snapshot={snapshot} showOpponentStyle={showOpponentStyle} />
       ))}
       <div className="table-center">
         <div className="street-row">

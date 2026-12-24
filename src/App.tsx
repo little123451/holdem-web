@@ -108,7 +108,7 @@ export function App() {
       </header>
 
       <main className="game-main">
-        <PokerTable snapshot={snapshot} />
+        <PokerTable snapshot={snapshot} showOpponentStyle={hintOn} />
         {hintOn && snapshot.phase === "playing" && <HintPanel snapshot={snapshot} />}
         <ActionDock
           snapshot={snapshot}

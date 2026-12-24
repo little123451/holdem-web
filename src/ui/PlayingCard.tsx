@@ -1,4 +1,4 @@
-import { cardFaceInfo, cardImage } from "./cards.ts";
+import { cardFaceInfo } from "./cards.ts";
 
 interface PlayingCardProps {
   card?: string | null;
@@ -19,7 +19,9 @@ export function PlayingCard({ card, hidden = false, className = "", size = "md" 
         role="img"
         aria-label={label}
       >
-        <img className="playing-card-face" src={cardImage(null)} alt="" draggable={false} />
+        <span className="playing-card-back-mark" aria-hidden="true">
+          ♠
+        </span>
       </span>
     );
   }
