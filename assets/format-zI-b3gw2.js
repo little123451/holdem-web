@@ -1,0 +1,1 @@
+function e(e){return String(Math.round(e)).replace(/\B(?=(\d{3})+(?!\d))/g,`,`)}function t(e){return e==null||!Number.isFinite(e)?`—`:Math.round(e*100)+`%`}function n(e){let t=new Date(e),n=e=>String(e).padStart(2,`0`);return`${n(t.getMonth()+1)}-${n(t.getDate())} ${n(t.getHours())}:${n(t.getMinutes())}`}export{t as n,n as r,e as t};
